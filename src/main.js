@@ -1,31 +1,49 @@
 const sounds = [
   {
     label: "Hell's Kitchen",
-    url: './public/sounds/Kitchen.mp3',
+    url: './public/sounds/KITCHEN.mp3',
     icon: 'bell',
     accent: '#ffce5c',
   },
   {
     label: 'Vine Boom',
-    url: './public/sounds/VineBoom.mp3',
+    url: './public/sounds/VINE BOOM.mp3',
     icon: 'burst',
     accent: '#ff6b8a',
   },
   {
     label: 'Siren',
-    url: './public/sounds/999-social-credit-siren.mp3',
+    url: './public/sounds/SIREN.mp3',
     icon: 'siren',
     accent: '#4ed7ff',
   },
   {
     label: 'Μην χειροδικείτε',
-    url: './public/sounds/MinXeirodikeite.mp3',
+    url: './public/sounds/MHN XEIRODIKEITE.mp3',
     icon: 'hand',
     accent: '#75f0b5',
   },
+  {
+    label: 'TSOGLANE',
+    url: './public/sounds/TSOGLANE.mp3',
+    icon: 'burst',
+    accent: '#c48cff',
+  },
+  {
+    label: 'MPASTARDE',
+    url: './public/sounds/MPASTARDE.mp3',
+    icon: 'bell',
+    accent: '#ff9f43',
+  },
+  {
+    label: 'AI GAMHSOU RE TSOGLANE MLK MPASTARDE',
+    url: './public/sounds/AI GAMHSOU RE TSOGLANE MLK MPASTARDE.mp3',
+    icon: 'siren',
+    accent: '#f96fd6',
+  },
 ]
 
-const futureSlots = Array.from({ length: 4 }, (_, index) => ({
+const futureSlots = Array.from({ length: 1 }, (_, index) => ({
   label: `Future sound ${index + 1}`,
   icon: 'plus',
   accent: '#8e9aaf',

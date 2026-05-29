@@ -16,7 +16,15 @@ const mimeTypes = {
 function resolveRequestPath(url) {
   const parsedUrl = new URL(url, `http://localhost:${port}`)
   const pathname = parsedUrl.pathname === '/' ? '/index.html' : parsedUrl.pathname
-  const filePath = resolve(root, `.${normalize(pathname)}`)
+  let decodedPathname
+
+  try {
+    decodedPathname = decodeURIComponent(pathname)
+  } catch {
+    return null
+  }
+
+  const filePath = resolve(root, `.${normalize(decodedPathname)}`)
 
   return filePath.startsWith(root) ? filePath : null
 }
