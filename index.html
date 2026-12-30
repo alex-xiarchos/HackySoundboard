@@ -5,12 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Tektur:wght@400..900&family=Zen+Dots&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Tektur:wght@400..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./src/index.css" />
     <title>Hacky's Soundboard</title>
   </head>
   <body>
-    <div id="app"></div>
+    <main class="app-shell">
+      <section class="soundboard" aria-label="Hacky's Soundboard">
+        <div class="soundboard__grid"></div>
+      </section>
+    </main>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

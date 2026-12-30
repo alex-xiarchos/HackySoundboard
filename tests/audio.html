@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<base href="../">
+<title>Soundboard playback test</title>
+<pre id="result">Checking preload…</pre>
+<button id="run" disabled>Test playback</button>
+<div class="soundboard__grid"></div>
+<script type="module">
+  const result = document.querySelector('#result')
+  const run = document.querySelector('#run')
+  const decoded = []
+  const starts = []
+  const gaps = []
+  let release
+  const loading = new Promise(resolve => { release = resolve })
+
+  // Use real MP3 decoding and playback, with a silent output for overlapping clips.
+  window.AudioContext = class extends AudioContext {
+    async decodeAudioData(bytes) {
+      const buffer = await super.decodeAudioData(bytes)
+      decoded.push(buffer)
+      await loading
+      return buffer
+    }
+
+    createBufferSource() {
+      const source = super.createBufferSource()
+      const gain = this.createGain()
+      gain.gain.value = 0
+      source.connect(gain)
+      source.connect = target => gain.connect(target)
+      source.start = (when = 0, offset = 0) => {
+        const { buffer } = source
+        const onset = buffer.getChannelData(0).findIndex(value => Math.abs(value) > 0.005)
+        gaps.push(Math.round(1000 * (onset / buffer.sampleRate - offset)))
+        starts.push(buffer)
+        AudioBufferSourceNode.prototype.start.call(source, when, offset)
+      }
+      return source
+    }
+  }
+
+  await import('./src/main.js')
+  const buttons = [...document.querySelectorAll('.soundboard__grid button:enabled')]
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+  for (let i = 0; i < 100 && decoded.length < buttons.length; i++) await wait(50)
+  if (!buttons.length || decoded.length !== buttons.length || starts.length) {
+    result.textContent = `FAIL: preloaded ${decoded.length} of ${buttons.length}, started ${starts.length}`
+  } else {
+    result.textContent = `Preloaded ${decoded.length} clips. No autoplay.`
+    run.disabled = false
+  }
+
+  run.onclick = async () => {
+    run.disabled = true
+    const [first, ...others] = buttons
+    first.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', button: 0 }))
+    release()
+    await wait(100)
+    if (starts.length !== 1) {
+      result.textContent = 'FAIL: did not start once on press'
+      return
+    }
+    first.dispatchEvent(new MouseEvent('click', { detail: 1 }))
+    first.click()
+    for (const button of others) button.click()
+    await wait(50)
+    const ok = starts.length === buttons.length + 1 && starts[0] === starts[1]
+      && decoded.every(buffer => starts.includes(buffer))
+    if (!ok) result.textContent = 'FAIL: unexpected playback'
+    else if (gaps.some(ms => ms < 0 || ms > 20)) result.textContent = 'FAIL: audio onset (ms) ' + gaps
+    else result.textContent = 'PASS: preload, early press, click, replay, overlap. Onset (ms) ' + gaps
+  }
+</script>

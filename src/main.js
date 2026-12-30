@@ -1,7 +1,7 @@
-const sounds = [
+const slots = [
   {
     label: "Hell's Kitchen",
-    url: './public/sounds/KITCHEN.mp3',
+    url: './public/sounds/HELLS-KITCHEN.mp3',
     icon: 'bell',
     accent: '#ffce5c',
   },
@@ -41,13 +41,12 @@ const sounds = [
     icon: 'siren',
     accent: '#f96fd6',
   },
+  {
+    label: 'Future sound 1',
+    icon: 'plus',
+    accent: '#8e9aaf',
+  },
 ]
-
-const futureSlots = Array.from({ length: 1 }, (_, index) => ({
-  label: `Future sound ${index + 1}`,
-  icon: 'plus',
-  accent: '#8e9aaf',
-}))
 
 const iconPaths = {
   bell: '<path d="M6.2 10.4c.2-3.6 2.2-6.3 5.8-6.3s5.6 2.7 5.8 6.3l.2 3.2 1.4 2.4H4.6L6 13.6l.2-3.2Z"/><path d="M9.4 18.1a2.8 2.8 0 0 0 5.2 0"/>',
@@ -72,80 +71,104 @@ function createIcon(name) {
   return svg
 }
 
-function playSound(sound, button) {
-  const audio = new Audio(sound.url)
-
-  button.classList.add('is-playing')
-  window.setTimeout(() => button.classList.remove('is-playing'), 420)
-
-  audio.addEventListener('ended', () => {
-    button.classList.remove('is-playing')
-  })
-
-  audio.play().catch(() => {
-    button.classList.remove('is-playing')
-  })
+function createAudioContext() {
+  try {
+    return new AudioContext({ latencyHint: 'interactive' })
+  } catch {
+    return null
+  }
 }
 
-function createSoundButton(sound) {
+const context = createAudioContext()
+
+function startOffset(buffer) {
+  // Only skip leading silence. Leave 4 ms before the earliest onset in either channel.
+  const { sampleRate, numberOfChannels } = buffer
+  const limit = Math.floor(sampleRate * 0.1)
+  let first = limit
+  for (let channel = 0; channel < numberOfChannels; channel++) {
+    const samples = buffer.getChannelData(channel).subarray(0, first)
+    const onset = samples.findIndex(sample => Math.abs(sample) > 0.001)
+    if (onset !== -1) first = onset
+  }
+  return first === limit ? 0 : Math.max(0, first / sampleRate - 0.004)
+}
+
+async function preload(url) {
+  if (!context) return null
+
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const buffer = await context.decodeAudioData(await response.arrayBuffer())
+    return { buffer, offset: startOffset(buffer) }
+  } catch (error) {
+    console.warn('Preload failed', url, error)
+    return null
+  }
+}
+
+function bindPlayback(button, url) {
+  const ready = preload(url)
+
+  async function play() {
+    button.classList.add('is-playing')
+    try {
+      // Unlock audio during the gesture, even if the MP3 is still loading.
+      if (context && context.state !== 'running') await context.resume()
+      const clip = await ready
+      if (!clip) {
+        await new Audio(url).play()
+        return
+      }
+
+      // Each press gets its own source so repeated sounds can overlap.
+      const source = context.createBufferSource()
+      source.buffer = clip.buffer
+      source.connect(context.destination)
+      source.start(0, clip.offset)
+    } catch (error) {
+      console.warn('Playback failed', url, error)
+    }
+  }
+
+  let playedOnPress = false
+  button.addEventListener('pointerdown', (event) => {
+    // The first touch may need a completed tap to unlock audio.
+    playedOnPress = event.button === 0 &&
+      (event.pointerType === 'mouse' || context?.state === 'running')
+    if (playedOnPress) play()
+  })
+  button.addEventListener('click', (event) => {
+    if (!playedOnPress || event.detail === 0) play()
+    playedOnPress = false
+  })
+  button.addEventListener('animationend', () => button.classList.remove('is-playing'))
+}
+
+function createSoundButton({ label, icon, accent, url }) {
   const button = document.createElement('button')
   button.className = 'sound-button'
   button.type = 'button'
-  button.style.setProperty('--accent', sound.accent)
-  button.setAttribute('aria-label', `Play ${sound.label}`)
+  button.style.setProperty('--accent', accent)
+  button.disabled = !url
+  button.setAttribute('aria-label', url ? `Play ${label}` : label)
 
-  const icon = document.createElement('span')
-  icon.className = 'sound-button__icon'
-  icon.append(createIcon(sound.icon))
+  const iconWrapper = document.createElement('span')
+  iconWrapper.className = 'sound-button__icon'
+  iconWrapper.append(createIcon(icon))
+  button.append(iconWrapper)
 
-  const label = document.createElement('span')
-  label.className = 'sound-button__label'
-  label.textContent = formatLabel(sound.label)
+  if (!url) return button
 
-  button.append(icon, label)
-  button.addEventListener('click', () => playSound(sound, button))
+  const caption = document.createElement('span')
+  caption.className = 'sound-button__label'
+  caption.textContent = formatLabel(label)
+  button.append(caption)
 
-  return button
-}
-
-function createPlaceholderButton(slot) {
-  const button = document.createElement('button')
-  button.className = 'sound-button sound-button--placeholder'
-  button.type = 'button'
-  button.disabled = true
-  button.style.setProperty('--accent', slot.accent)
-  button.setAttribute('aria-label', slot.label)
-
-  const icon = document.createElement('span')
-  icon.className = 'sound-button__icon'
-  icon.append(createIcon(slot.icon))
-
-  button.append(icon)
+  bindPlayback(button, url)
 
   return button
 }
 
-function createApp() {
-  const shell = document.createElement('main')
-  shell.className = 'app-shell'
-
-  const stage = document.createElement('section')
-  stage.className = 'soundboard-stage'
-  stage.setAttribute('aria-label', "Hacky's Soundboard")
-
-  const panel = document.createElement('div')
-  panel.className = 'soundboard'
-
-  const grid = document.createElement('div')
-  grid.className = 'soundboard__grid'
-  sounds.forEach((sound) => grid.append(createSoundButton(sound)))
-  futureSlots.forEach((slot) => grid.append(createPlaceholderButton(slot)))
-
-  panel.append(grid)
-  stage.append(panel)
-  shell.append(stage)
-
-  return shell
-}
-
-document.querySelector('#app').append(createApp())
+document.querySelector('.soundboard__grid').append(...slots.map(createSoundButton))
