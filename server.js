@@ -11,6 +11,7 @@ const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mp3': 'audio/mpeg',
+  '.woff2': 'font/woff2',
 }
 
 function resolveRequestPath(url) {
